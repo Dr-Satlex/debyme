@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Debate Arena Pro — AI Powered</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&family=Crimson+Pro:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #060a0f;
+  --surface: #0d1520;
+  --surface2: #111d2e;
+  --surface3: #162035;
+  --border: rgba(0,200,255,0.12);
+  --border2: rgba(0,200,255,0.25);
+  --text: #e8f4ff;
+  --text-muted: #6b8aaa;
+  --text-dim: #3d5570;
+  --cyan: #00c8ff;
+  --cyan-glow: rgba(0,200,255,0.18);
+  --amber: #ffaa00;
+  --amber-glow: rgba(255,170,0,0.18);
+  --green: #00e89a;
+  --red: #ff4466;
+  --purple: #aa55ff;
+  --radius: 4px;
+  --transition: 0.25s cubic-bezier(0.4,0,0.2,1);
+}
+[data-theme="light"] {
+  --bg: #f0f4f8;
+  --surface: #ffffff;
+  --surface2: #f8fafc;
+  --surface3: #edf2f7;
+  --border: rgba(0,120,200,0.12);
+  --border2: rgba(0,120,200,0.3);
+  --text: #0d1a2e;
+  --text-muted: #4a6080;
+  --text-dim: #8aa0bb;
+  --cyan: #0070bb;
+  --cyan-glow: rgba(0,112,187,0.12);
+  --amber: #cc7700;
+  --amber-glow: rgba(204,119,0,0.12);
+  --green: #00885a;
+  --red: #cc2244;
+  --purple: #7733cc;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 15px; }
+body {
+  font-family: 'IBM Plex Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background var(--transition), color var(--transition);
+}
+
+/* ── GRID NOISE BG ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+/* ── CORNER SCANLINE ── */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,200,255,0.015) 2px, rgba(0,200,255,0.015) 4px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 16px 32px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── TOP BAR ── */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 0 14px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.logo {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.8rem;
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+  text-shadow: 0 0 20px var(--cyan-glow);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.logo-sub {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  line-height: 1;
+  margin-top: 2px;
+}
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.elo-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  padding: 6px 14px;
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+}
+.elo-num { color: var(--amber); font-weight: 600; }
+.rank-tag { color: var(--text-muted); font-size: 0.7rem; }
+.icon-btn {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 1rem;
+  transition: all var(--transition);
+}
+.icon-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+/* ── VIEWS ── */
+.view { display: none; flex-direction: column; flex: 1; }
+.view.active { display: flex; }
+@keyframes viewIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.view.active { animation: viewIn 0.3s ease; }
+
+/* ── PANELS ── */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  padding: 24px;
+  margin-bottom: 16px;
+  position: relative;
+}
+.panel::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 3px; height: 100%;
+  background: var(--cyan);
+}
+.panel-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.3rem;
+  letter-spacing: 0.1em;
+  color: var(--cyan);
+  margin-bottom: 6px;
+}
+.panel-sub { color: var(--text-muted); font-size: 0.75rem; letter-spacing: 0.05em; margin-bottom: 16px; }
+
+/* ── FORM ELEMENTS ── */
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 0.7rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; }
+input[type=text], input[type=password], select, textarea {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.9rem;
+  padding: 10px 14px;
+  outline: none;
+  transition: border var(--transition), box-shadow var(--transition);
+  border-radius: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px var(--cyan-glow);
+}
+select { cursor: pointer; }
+
+/* ── BUTTONS ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 24px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border: 1px solid;
+  transition: all var(--transition);
+  outline: none;
+  user-select: none;
+  border-radius: 0;
+}
+.btn-primary { background: var(--cyan); border-color: var(--cyan); color: var(--bg); }
+.btn-primary:hover { background: transparent; color: var(--cyan); box-shadow: 0 0 16px var(--cyan-glow); }
+.btn-ghost { background: transparent; border-color: var(--border2); color: var(--text-muted); }
+.btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); }
+.btn-danger { background: transparent; border-color: var(--red); color: var(--red); }
+.btn-danger:hover { background: var(--red); color: var(--bg); }
+.btn:disabled { opacity: 0.35; pointer-events: none; }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+
+/* ── MENU VIEW ── */
+.menu-hero {
+  text-align: center;
+  padding: 40px 20px;
+  border: 1px solid var(--border2);
+  background: var(--surface);
+  margin-bottom: 20px;
+  position: relative;
+  overflow: hidden;
+}
+.menu-hero::after {
+  content: 'DEBATE\AARENA';
+  position: absolute;
+  bottom: -10px;
+  right: -10px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 5rem;
+  color: var(--border);
+  pointer-events: none;
+  line-height: 1;
+  white-space: pre;
+}
+.menu-hero h1 {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 3.5rem;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  background: linear-gradient(135deg, var(--cyan), var(--purple));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.menu-hero p {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  margin-top: 10px;
+  font-family: 'Crimson Pro', serif;
+  font-style: italic;
+  font-size: 1rem;
+}
+.menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.menu-card {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  padding: 20px;
+  cursor: pointer;
+  transition: all var(--transition);
+  position: relative;
+  overflow: hidden;
+}
+.menu-card:hover { border-color: var(--cyan); background: var(--surface2); }
+.menu-card:hover .menu-card-arrow { transform: translateX(4px); }
+.menu-card-icon { font-size: 1.8rem; margin-bottom: 10px; }
+.menu-card-title { font-family: 'Bebas Neue', sans-serif; font-size: 1.2rem; letter-spacing: 0.08em; color: var(--cyan); }
+.menu-card-sub { font-size: 0.72rem; color: var(--text-muted); margin-top: 4px; letter-spacing: 0.04em; }
+.menu-card-arrow { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: 1.2rem; transition: transform var(--transition); }
+
+/* ── STATS BAR ── */
+.stats-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.stat-cell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 12px 14px;
+  text-align: center;
+}
+.stat-cell-val { font-family: 'Bebas Neue', sans-serif; font-size: 1.5rem; color: var(--cyan); }
+.stat-cell-lbl { font-size: 0.65rem; color: var(--text-muted); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 2px; }
+
+/* ── SETUP VIEW ── */
+.setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.diff-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.diff-card {
+  border: 1px solid var(--border2);
+  padding: 12px;
+  cursor: pointer;
+  text-align: center;
+  transition: all var(--transition);
+  background: var(--surface2);
+}
+.diff-card:hover, .diff-card.active { border-color: var(--cyan); background: var(--surface); }
+.diff-card.active .diff-icon { color: var(--cyan); }
+.diff-card.active .diff-label { color: var(--cyan); }
+.diff-icon { font-size: 1.3rem; margin-bottom: 4px; display: block; }
+.diff-label { font-family: 'Bebas Neue', sans-serif; font-size: 0.9rem; letter-spacing: 0.08em; }
+.diff-sub { font-size: 0.65rem; color: var(--text-muted); margin-top: 2px; }
+.rounds-row { display: flex; gap: 8px; }
+.round-btn {
+  width: 42px; height: 42px;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  color: var(--text-muted);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1.1rem;
+  cursor: pointer;
+  transition: all var(--transition);
+  display: flex; align-items: center; justify-content: center;
+}
+.round-btn:hover, .round-btn.active { border-color: var(--cyan); color: var(--cyan); background: var(--surface); }
+.side-reveal {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  padding: 14px;
+  margin-top: 12px;
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+}
+.side-label { font-family: 'Bebas Neue', sans-serif; font-size: 1rem; color: var(--amber); }
+
+/* ── DEBATE VIEW ── */
+.debate-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  padding: 10px 16px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.debate-topic { font-family: 'Crimson Pro', serif; font-style: italic; font-size: 1rem; color: var(--text); max-width: 60%; }
+.sides-tag { font-size: 0.72rem; color: var(--text-muted); letter-spacing: 0.05em; }
+.timer-ring { position: relative; width: 64px; height: 64px; flex-shrink: 0; }
+.timer-ring svg { position: absolute; top: 0; left: 0; transform: rotate(-90deg); }
+.timer-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+  color: var(--amber);
+}
+.debate-layout { display: flex; flex-direction: column; flex: 1; gap: 10px; }
+.chat-area {
+  flex: 1;
+  min-height: 350px;
+  max-height: 420px;
+  overflow-y: auto;
+  background: var(--bg);
+  border: 1px solid var(--border2);
+  padding: 16px;
+  scroll-behavior: smooth;
+}
+.chat-area::-webkit-scrollbar { width: 4px; }
+.chat-area::-webkit-scrollbar-track { background: transparent; }
+.chat-area::-webkit-scrollbar-thumb { background: var(--border2); }
+
+/* ── MESSAGE BUBBLES ── */
+.msg { margin-bottom: 16px; animation: msgIn 0.3s ease; }
+@keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.msg-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.msg-avatar {
+  width: 22px; height: 22px;
+  border-radius: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  flex-shrink: 0;
+}
+.msg-avatar.player { background: var(--green); color: var(--bg); }
+.msg-avatar.ai { background: var(--purple); color: var(--bg); }
+.msg-avatar.system { background: var(--cyan); color: var(--bg); }
+.msg-avatar.judge { background: var(--amber); color: var(--bg); }
+.msg-body {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 12px 16px;
+  font-size: 0.85rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.msg.player .msg-body { border-left: 3px solid var(--green); }
+.msg.ai .msg-body { border-left: 3px solid var(--purple); }
+.msg.system .msg-body { border-left: 3px solid var(--cyan); font-size: 0.78rem; color: var(--text-muted); }
+.msg.judge .msg-body { border-left: 3px solid var(--amber); background: var(--surface2); }
+
+/* ── BANNER ── */
+.banner {
+  text-align: center;
+  font-family: 'Bebas Neue', sans-serif;
+  letter-spacing: 0.2em;
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  margin: 12px 0;
+}
+
+/* ── AI TYPING ── */
+.typing-indicator { display: flex; align-items: center; gap: 6px; padding: 10px 0; color: var(--text-muted); font-size: 0.75rem; letter-spacing: 0.05em; }
+.typing-dots { display: flex; gap: 4px; }
+.typing-dot { width: 5px; height: 5px; background: var(--cyan); border-radius: 50%; animation: typePulse 1.2s infinite; }
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes typePulse { 0%,100%{opacity:0.2;transform:scale(0.8)} 50%{opacity:1;transform:scale(1)} }
+
+/* ── INPUT AREA ── */
+.input-area {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  padding: 12px;
+}
+.input-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.7rem; color: var(--text-muted); letter-spacing: 0.05em; }
+.char-count { color: var(--text-dim); }
+.input-area textarea { height: 72px; resize: none; margin: 0; border-color: var(--border); font-size: 0.85rem; }
+.input-area textarea:focus { border-color: var(--cyan); }
+.input-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.input-hints { font-size: 0.68rem; color: var(--text-dim); }
+kbd {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  padding: 1px 5px;
+  font-size: 0.65rem;
+  border-radius: 2px;
+  font-family: inherit;
+}
+
+/* ── SCORECARD ── */
+.scorecard {
+  background: var(--surface);
+  border: 1px solid var(--cyan);
+  padding: 20px;
+  margin-top: 12px;
+  position: relative;
+  overflow: hidden;
+}
+.scorecard::before {
+  content: 'VERDICT';
+  position: absolute;
+  top: 8px; right: 16px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  color: var(--border2);
+}
+.score-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+.score-cell { text-align: center; }
+.score-label { font-size: 0.68rem; color: var(--text-muted); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+.score-bars { display: flex; gap: 4px; justify-content: center; margin-top: 6px; }
+.score-bar-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.score-bar { width: 10px; height: 40px; background: var(--surface2); border: 1px solid var(--border); position: relative; overflow: hidden; }
+.score-bar-fill { position: absolute; bottom: 0; left: 0; width: 100%; transition: height 0.8s cubic-bezier(0.4,0,0.2,1); }
+.score-bar-fill.player { background: var(--green); }
+.score-bar-fill.ai { background: var(--purple); }
+.score-bar-val { font-family: 'Bebas Neue', sans-serif; font-size: 0.75rem; color: var(--text-muted); }
+.winner-banner {
+  text-align: center;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 2rem;
+  letter-spacing: 0.15em;
+  padding: 12px 0;
+  margin-bottom: 12px;
+}
+.elo-change {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 0.85rem;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+}
+.delta-pos { color: var(--green); font-weight: 600; }
+.delta-neg { color: var(--red); font-weight: 600; }
+.reasoning-box { background: var(--bg); border: 1px solid var(--border); padding: 12px; font-family: 'Crimson Pro', serif; font-style: italic; font-size: 0.95rem; color: var(--text-muted); line-height: 1.6; margin: 12px 0; }
+
+/* ── HISTORY VIEW ── */
+.history-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.history-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 14px 18px;
+  cursor: pointer;
+  transition: all var(--transition);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.history-card:hover { border-color: var(--cyan); }
+.history-main { flex: 1; min-width: 0; }
+.history-topic { font-family: 'Crimson Pro', serif; font-size: 1rem; color: var(--text); margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.history-meta { font-size: 0.7rem; color: var(--text-muted); letter-spacing: 0.04em; display: flex; gap: 12px; flex-wrap: wrap; }
+.history-right { text-align: right; flex-shrink: 0; }
+.history-winner { font-family: 'Bebas Neue', sans-serif; font-size: 0.9rem; letter-spacing: 0.1em; }
+.history-delta { font-size: 0.85rem; font-weight: 600; margin-top: 2px; }
+.delta-up { color: var(--green); }
+.delta-down { color: var(--red); }
+
+/* ── ELO CHART ── */
+.elo-chart-wrap { background: var(--surface); border: 1px solid var(--border2); padding: 16px; margin-top: 12px; }
+.elo-chart-title { font-family: 'Bebas Neue', sans-serif; font-size: 1rem; letter-spacing: 0.1em; color: var(--cyan); margin-bottom: 12px; }
+#eloChart { width: 100%; height: 100px; }
+
+/* ── PROGRESS BAR ── */
+.progress-bar { height: 3px; background: var(--border); margin: 12px 0; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--purple)); width: 0%; transition: width 0.5s ease; }
+
+/* ── TOAST ── */
+#toast {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-left: 3px solid var(--cyan);
+  padding: 12px 18px;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transform: translateX(20px);
+  transition: all 0.3s ease;
+  z-index: 999;
+  max-width: 320px;
+}
+#toast.show { opacity: 1; transform: translateX(0); }
+
+/* ── API VIEW ── */
+.api-art {
+  text-align: center;
+  padding: 30px 0 20px;
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 4rem;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  color: var(--border2);
+  user-select: none;
+}
+
+/* ── ROUND BADGE ── */
+.round-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  padding: 4px 10px;
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.round-badge.active { border-color: var(--cyan); color: var(--cyan); }
+.round-dots { display: flex; gap: 4px; }
+.round-dot { width: 8px; height: 8px; border: 1px solid var(--text-dim); }
+.round-dot.done { background: var(--cyan); border-color: var(--cyan); }
+.round-dot.current { border-color: var(--amber); animation: roundPulse 1s infinite; }
+@keyframes roundPulse { 0%,100%{background:transparent} 50%{background:var(--amber)} }
+
+/* ── EMPTY STATE ── */
+.empty-state { text-align: center; padding: 60px 20px; color: var(--text-dim); }
+.empty-state-icon { font-size: 2.5rem; margin-bottom: 12px; opacity: 0.4; }
+.empty-state-text { font-size: 0.8rem; letter-spacing: 0.08em; }
+
+/* ── OVERLAY ── */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(6,10,15,0.85);
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+.overlay.open { display: flex; }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-left: 3px solid var(--amber);
+  padding: 28px;
+  max-width: 380px;
+  width: 90%;
+  animation: viewIn 0.25s ease;
+}
+.modal-title { font-family: 'Bebas Neue', sans-serif; font-size: 1.3rem; letter-spacing: 0.1em; color: var(--amber); margin-bottom: 10px; }
+.modal-body { font-size: 0.82rem; color: var(--text-muted); line-height: 1.7; margin-bottom: 18px; }
+.modal-actions { display: flex; gap: 10px; }
+
+/* ── MISC ── */
+.section-label { font-size: 0.65rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.flex-between { display: flex; align-items: center; justify-content: space-between; }
+.hidden { display: none !important; }
+@media (max-width: 640px) {
+  .setup-grid { grid-template-columns: 1fr; }
+  .menu-grid { grid-template-columns: 1fr; }
+  .stats-bar { grid-template-columns: repeat(2, 1fr); }
+  .score-grid { grid-template-columns: 1fr; }
+  .debate-topic { max-width: 100%; }
+  .menu-hero h1 { font-size: 2.5rem; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="logo">
+      <div>
+        <div>Debate Arena</div>
+        <div class="logo-sub">Pro Edition · AI Powered</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="elo-badge" id="eloBadge">
+        <span>⚔</span>
+        <span class="elo-num" id="eloNum">1000</span>
+        <span class="rank-tag" id="eloRank">Novice</span>
+      </div>
+      <button class="icon-btn" id="themeBtn" title="Toggle theme">☀</button>
+    </div>
+  </div>
+
+  <!-- ── VIEW: API SETUP ── -->
+  <div class="view active" id="viewApi">
+    <div class="api-art">// API //<br>ACCESS //<br>REQUIRED</div>
+    <div class="panel">
+      <div class="panel-title">Initialize Session</div>
+      <div class="panel-sub">Connect your Groq API key to activate the AI debate engine. Stored locally in your browser.</div>
+      <div class="field">
+        <label>Groq API Key</label>
+        <input type="password" id="apiKeyInput" placeholder="gsk_xxxxxxxxxxxxxxxxxxxx">
+      </div>
+      <div style="font-size:0.72rem;color:var(--text-dim);margin-bottom:14px;">
+        Get a free key at <a href="https://console.groq.com" style="color:var(--cyan)">console.groq.com</a> — 
+        Uses llama-4 Scout model for sub-second responses.
+      </div>
+      <button class="btn btn-primary" id="saveKeyBtn">Connect → Begin</button>
+    </div>
+  </div>
+
+  <!-- ── VIEW: MAIN MENU ── -->
+  <div class="view" id="viewMenu">
+    <div class="menu-hero">
+      <h1>Debate<br>Arena</h1>
+      <p>Where logic meets artificial intelligence</p>
+    </div>
+    <div class="stats-bar" id="statsBar">
+      <div class="stat-cell"><div class="stat-cell-val" id="statElo">1000</div><div class="stat-cell-lbl">ELO Rating</div></div>
+      <div class="stat-cell"><div class="stat-cell-val" id="statGames">0</div><div class="stat-cell-lbl">Matches</div></div>
+      <div class="stat-cell"><div class="stat-cell-val" id="statWins">0</div><div class="stat-cell-lbl">Wins</div></div>
+      <div class="stat-cell"><div class="stat-cell-val" id="statWinRate">—</div><div class="stat-cell-lbl">Win Rate</div></div>
+    </div>
+    <div class="menu-grid">
+      <div class="menu-card" onclick="showView('viewSetup')">
+        <div class="menu-card-icon">⚔</div>
+        <div class="menu-card-title">New Debate</div>
+        <div class="menu-card-sub">Challenge AI to an argument duel</div>
+        <div class="menu-card-arrow">›</div>
+      </div>
+      <div class="menu-card" onclick="openHistory()">
+        <div class="menu-card-icon">📜</div>
+        <div class="menu-card-title">Match History</div>
+        <div class="menu-card-sub">Review past debates & ELO progression</div>
+        <div class="menu-card-arrow">›</div>
+      </div>
+      <div class="menu-card" onclick="showChangeKey()">
+        <div class="menu-card-icon">🔑</div>
+        <div class="menu-card-title">API Settings</div>
+        <div class="menu-card-sub">Update your Groq API key</div>
+        <div class="menu-card-arrow">›</div>
+      </div>
+      <div class="menu-card" onclick="resetStats()">
+        <div class="menu-card-icon">↺</div>
+        <div class="menu-card-title">Reset Rating</div>
+        <div class="menu-card-sub">Start fresh from 1000 ELO</div>
+        <div class="menu-card-arrow">›</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── VIEW: SETUP ── -->
+  <div class="view" id="viewSetup">
+    <div class="flex-between" style="margin-bottom:12px">
+      <div class="panel-title" style="margin:0">Configure Match</div>
+      <button class="btn btn-ghost" onclick="showView('viewMenu')">← Back</button>
+    </div>
+    <div class="setup-grid">
+      <div>
+        <div class="field">
+          <label>Your Callsign</label>
+          <input type="text" id="playerName" placeholder="Enter your name" maxlength="32">
+        </div>
+        <div class="field">
+          <label>Debate Motion</label>
+          <input type="text" id="debateTopic" placeholder="e.g., AI will replace most jobs by 2030" maxlength="120">
+        </div>
+        <div class="field">
+          <label>Rounds (2–6)</label>
+          <div class="rounds-row" id="roundsRow">
+            <button class="round-btn" data-r="2">2</button>
+            <button class="round-btn active" data-r="3">3</button>
+            <button class="round-btn" data-r="4">4</button>
+            <button class="round-btn" data-r="5">5</button>
+            <button class="round-btn" data-r="6">6</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="field">
+          <label>Difficulty Level</label>
+          <div class="diff-cards">
+            <div class="diff-card" data-diff="casual" onclick="selectDiff(this)">
+              <span class="diff-icon">🌱</span>
+              <div class="diff-label">Casual</div>
+              <div class="diff-sub">Accessible · Clear</div>
+            </div>
+            <div class="diff-card active" data-diff="standard" onclick="selectDiff(this)">
+              <span class="diff-icon">⚖</span>
+              <div class="diff-label">Standard</div>
+              <div class="diff-sub">Balanced · Pro</div>
+            </div>
+            <div class="diff-card" data-diff="expert" onclick="selectDiff(this)">
+              <span class="diff-icon">🔬</span>
+              <div class="diff-label">Expert</div>
+              <div class="diff-sub">Rigorous · Advanced</div>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Time Per Turn</label>
+          <select id="timePerTurn">
+            <option value="60">60 seconds</option>
+            <option value="90" selected>90 seconds (default)</option>
+            <option value="120">2 minutes</option>
+            <option value="180">3 minutes</option>
+            <option value="300">5 minutes</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="side-reveal" id="sideReveal" style="display:none">
+      <div style="font-size:0.7rem;color:var(--text-dim);letter-spacing:0.08em;margin-bottom:4px">ASSIGNED SIDE</div>
+      <div class="side-label" id="sideLabel">—</div>
+    </div>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn btn-primary" onclick="startDebate()">⚔ Begin Debate</button>
+      <button class="btn btn-ghost" onclick="previewSide()">Preview Side</button>
+    </div>
+  </div>
+
+  <!-- ── VIEW: DEBATE ── -->
+  <div class="view" id="viewDebate">
+    <div class="debate-topbar">
+      <div>
+        <div class="debate-topic" id="debateTitle">Loading...</div>
+        <div class="sides-tag" id="sidesTag"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div id="roundProgress" class="round-badge"></div>
+        <div class="timer-ring">
+          <svg width="64" height="64" viewBox="0 0 64 64">
+            <circle cx="32" cy="32" r="28" fill="none" stroke="var(--border2)" stroke-width="3"/>
+            <circle id="timerArc" cx="32" cy="32" r="28" fill="none" stroke="var(--amber)" stroke-width="3"
+              stroke-dasharray="175.9" stroke-dashoffset="0" stroke-linecap="square"
+              style="transition:stroke-dashoffset 1s linear, stroke 0.5s"/>
+          </svg>
+          <div class="timer-text" id="timerDisplay">01:30</div>
+        </div>
+      </div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="debateProgress"></div></div>
+    <div class="chat-area" id="chatArea"></div>
+    <div id="scorecardWrap" class="hidden"></div>
+    <div class="input-area" id="inputArea">
+      <div class="input-meta">
+        <span id="inputPhase" style="color:var(--cyan)">YOUR ARGUMENT</span>
+        <span class="char-count" id="charCount">0 / 800</span>
+      </div>
+      <textarea id="playerInput" placeholder="Construct your argument. Use logic, evidence, and rebuttals..." maxlength="800"></textarea>
+      <div class="input-footer">
+        <span class="input-hints"><kbd>Enter</kbd> submit · <kbd>Shift+Enter</kbd> newline</span>
+        <button class="btn btn-primary" id="submitBtn" onclick="submitTurn()">Submit →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── VIEW: HISTORY ── -->
+  <div class="view" id="viewHistory">
+    <div class="flex-between" style="margin-bottom:12px">
+      <div class="panel-title" style="margin:0">Match Archive</div>
+      <button class="btn btn-ghost" onclick="showView('viewMenu')">← Back</button>
+    </div>
+    <div class="elo-chart-wrap">
+      <div class="elo-chart-title">ELO Trajectory</div>
+      <canvas id="eloChart" height="80"></canvas>
+    </div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+</div>
+
+<!-- OVERLAY MODAL -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-title" id="modalTitle">Notice</div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+// STATE & CONSTANTS
+// ══════════════════════════════════════════════════════════
+const LS = { key:'dba_key', stats:'dba_stats', history:'dba_history', theme:'dba_theme' };
+const RANKS = [[1000,'Novice'],[1150,'Apprentice'],[1300,'Strategist'],[1500,'Master'],[1700,'Grandmaster'],[Infinity,'Legend']];
+const K_MAP = { casual:12, standard:16, expert:22 };
+const DIFF_LABELS = { casual:'🌱 Casual', standard:'⚖ Standard', expert:'🔬 Expert' };
+
+let userStats = JSON.parse(localStorage.getItem(LS.stats)) || { elo:1000, games:0, wins:0, recentScores:[], eloHistory:[1000] };
+let debateState = {};
+let timerInterval = null;
+let timerLeft = 90;
+let selectedDiff = 'standard';
+let selectedRounds = 3;
+let selectedTime = 90;
+let isInputLocked = false;
+let lastInstruction = '';
+let lastMode = '';
+
+// ══════════════════════════════════════════════════════════
+// THEME
+// ══════════════════════════════════════════════════════════
+function applyTheme(){
+  const t = localStorage.getItem(LS.theme)||'dark';
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('themeBtn').textContent = t==='dark' ? '☀' : '☾';
+}
+document.getElementById('themeBtn').addEventListener('click',()=>{
+  const cur = document.documentElement.getAttribute('data-theme');
+  const nxt = cur==='dark' ? 'light' : 'dark';
+  localStorage.setItem(LS.theme, nxt);
+  applyTheme();
+});
+applyTheme();
+
+// ══════════════════════════════════════════════════════════
+// VIEW ROUTING
+// ══════════════════════════════════════════════════════════
+function showView(id){
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(id==='viewMenu') refreshMenu();
+  if(id==='viewHistory') renderHistory();
+}
+
+// ══════════════════════════════════════════════════════════
+// ELO & STATS
+// ══════════════════════════════════════════════════════════
+function getRank(elo){ return RANKS.find(([t])=>elo<t)[1]; }
+
+function refreshMenu(){
+  const { elo, games, wins } = userStats;
+  document.getElementById('statElo').textContent = elo;
+  document.getElementById('statGames').textContent = games;
+  document.getElementById('statWins').textContent = wins;
+  document.getElementById('statWinRate').textContent = games>0 ? Math.round(wins/games*100)+'%' : '—';
+  document.getElementById('eloNum').textContent = elo;
+  document.getElementById('eloRank').textContent = getRank(elo);
+  document.getElementById('statElo').textContent = elo;
+}
+
+function updateEloDisplay(){
+  document.getElementById('eloNum').textContent = userStats.elo;
+  document.getElementById('eloRank').textContent = getRank(userStats.elo);
+}
+
+function calculateELO(avgScore, winner, diff){
+  const K = K_MAP[diff];
+  const games = userStats.games;
+  const baseline = { casual:6.0, standard:5.5, expert:5.0 }[diff];
+  const expected = baseline + (userStats.elo - 1000) * 0.0015;
+  let delta = (avgScore - expected) * K * 0.8;
+  delta += { player: K*0.2, ai: -K*0.25, tie: 0 }[winner] || 0;
+  const recentN = userStats.recentScores.slice(-5);
+  if(games >= 3 && recentN.length >= 3){
+    const mean = recentN.reduce((a,b)=>a+b,0)/recentN.length;
+    const std = Math.sqrt(recentN.map(x=>(x-mean)**2).reduce((a,b)=>a+b,0)/recentN.length);
+    delta *= Math.max(0.65, 1.1 - std * 0.2);
+  }
+  if(games < 3) delta *= 0.65;
+  return Math.max(-18, Math.min(18, Math.round(delta)));
+}
+
+function resetStats(){
+  showModal('Reset Rating', 'This will reset your ELO to 1000 and clear all stats. Match history will be preserved.', [
+    { label:'Reset', cls:'btn-danger', action:()=>{
+      userStats = { elo:1000, games:0, wins:0, recentScores:[], eloHistory:[1000] };
+      localStorage.setItem(LS.stats, JSON.stringify(userStats));
+      refreshMenu();
+      closeModal();
+      showToast('Rating reset to 1000 ELO');
+    }},
+    { label:'Cancel', cls:'btn-ghost', action: closeModal }
+  ]);
+}
+
+// ══════════════════════════════════════════════════════════
+// SETUP CONTROLS
+// ══════════════════════════════════════════════════════════
+document.getElementById('roundsRow').querySelectorAll('.round-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.round-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedRounds = parseInt(btn.dataset.r);
+  });
+});
+
+document.getElementById('timePerTurn').addEventListener('change', e => {
+  selectedTime = parseInt(e.target.value);
+});
+
+function selectDiff(el){
+  document.querySelectorAll('.diff-card').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  selectedDiff = el.dataset.diff;
+}
+
+function previewSide(){
+  const name = document.getElementById('playerName').value.trim() || 'Player';
+  const topic = document.getElementById('debateTopic').value.trim() || 'the topic';
+  const sides = ['PRO — Arguing FOR', 'CON — Arguing AGAINST'];
+  const side = sides[(name+topic).split('').reduce((a,c)=>a+c.charCodeAt(0),0)%2];
+  const el = document.getElementById('sideReveal');
+  document.getElementById('sideLabel').textContent = side;
+  el.style.display = 'block';
+}
+
+function showChangeKey(){
+  showModal('Update API Key', '<div class="field"><label>New Groq Key</label><input type="password" id="newKeyInput" placeholder="gsk_..." style="width:100%;margin-top:8px"></div>', [
+    { label:'Save', cls:'btn-primary', action:()=>{
+      const k = document.getElementById('newKeyInput')?.value.trim();
+      if(!k){ showToast('Key cannot be empty'); return; }
+      localStorage.setItem(LS.key, k);
+      closeModal();
+      showToast('API key updated');
+    }},
+    { label:'Cancel', cls:'btn-ghost', action: closeModal }
+  ]);
+}
+
+// ══════════════════════════════════════════════════════════
+// API KEY INIT
+// ══════════════════════════════════════════════════════════
+document.getElementById('saveKeyBtn').addEventListener('click',()=>{
+  const k = document.getElementById('apiKeyInput').value.trim();
+  if(!k){ showToast('Please enter a valid API key'); return; }
+  localStorage.setItem(LS.key, k);
+  showView('viewMenu');
+});
+
+window.addEventListener('load',()=>{
+  if(localStorage.getItem(LS.key)) showView('viewMenu');
+  else showView('viewApi');
+  refreshMenu();
+});
+
+// ══════════════════════════════════════════════════════════
+// DEBATE ENGINE
+// ══════════════════════════════════════════════════════════
+function startDebate(){
+  const name = document.getElementById('playerName').value.trim();
+  const topic = document.getElementById('debateTopic').value.trim();
+  if(!name) return showToast('Enter your callsign');
+  if(!topic) return showToast('Enter a debate motion');
+
+  const sides = ['PRO — Arguing FOR', 'CON — Arguing AGAINST'];
+  const pSide = sides[(name+topic).split('').reduce((a,c)=>a+c.charCodeAt(0),0)%2];
+  const aiSide = pSide === sides[0] ? sides[1] : sides[0];
+
+  debateState = {
+    id: Date.now(), name, topic, difficulty: selectedDiff,
+    maxRounds: selectedRounds, round: 1, turnTime: selectedTime,
+    playerSide: pSide, aiSide, transcript: [], memory: [],
+    scores: null, winner: null
+  };
+
+  // Reset UI
+  document.getElementById('chatArea').innerHTML = '';
+  document.getElementById('scorecardWrap').innerHTML = '';
+  document.getElementById('scorecardWrap').classList.add('hidden');
+  document.getElementById('inputArea').style.display = '';
+  document.getElementById('playerInput').value = '';
+  document.getElementById('playerInput').disabled = false;
+  document.getElementById('submitBtn').disabled = false;
+  isInputLocked = false;
+
+  document.getElementById('debateTitle').textContent = topic;
+  document.getElementById('sidesTag').textContent = `${name}: ${pSide.split('—')[0].trim()}  vs  AI: ${aiSide.split('—')[0].trim()} · ${DIFF_LABELS[selectedDiff]}`;
+
+  updateRoundProgress();
+  updateDebateProgress();
+  showView('viewDebate');
+
+  addBanner('MOTION DEFINITION');
+  aiTurn('Define a single, clear, debatable motion statement for the given topic. Output ONLY the motion, one sentence.', 'motion');
+}
+
+function updateRoundProgress(){
+  const el = document.getElementById('roundProgress');
+  const { round, maxRounds } = debateState;
+  let html = `<div class="round-dots">`;
+  for(let i=1; i<=maxRounds; i++){
+    const cls = i < round ? 'done' : i === round ? 'current' : '';
+    html += `<div class="round-dot ${cls}"></div>`;
+  }
+  html += `</div> R${round}/${maxRounds}`;
+  el.innerHTML = html;
+  el.className = `round-badge ${round<=maxRounds?'active':''}`;
+}
+
+function updateDebateProgress(){
+  const pct = ((debateState.round-1) / debateState.maxRounds) * 100;
+  document.getElementById('debateProgress').style.width = pct + '%';
+}
+
+// ══════════════════════════════════════════════════════════
+// TIMER
+// ══════════════════════════════════════════════════════════
+function startTimer(){
+  stopTimer();
+  timerLeft = debateState.turnTime || 90;
+  const total = timerLeft;
+  const arcEl = document.getElementById('timerArc');
+  const circumference = 175.9;
+  isInputLocked = false;
+  document.getElementById('playerInput').disabled = false;
+  document.getElementById('submitBtn').disabled = false;
+
+  function tick(){
+    if(isInputLocked) return;
+    const pct = timerLeft / total;
+    arcEl.style.strokeDashoffset = circumference * (1 - pct);
+    arcEl.style.stroke = timerLeft <= 15 ? 'var(--red)' : timerLeft <= 30 ? 'var(--amber)' : 'var(--cyan)';
+    const m = Math.floor(timerLeft/60);
+    const s = timerLeft % 60;
+    document.getElementById('timerDisplay').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    if(timerLeft <= 0){ enforceTimeout(); return; }
+    timerLeft--;
+    timerInterval = setTimeout(tick, 1000);
+  }
+  tick();
+}
+
+function stopTimer(){
+  clearTimeout(timerInterval);
+  timerInterval = null;
+}
+
+function enforceTimeout(){
+  if(isInputLocked) return;
+  isInputLocked = true;
+  document.getElementById('playerInput').disabled = true;
+  document.getElementById('submitBtn').disabled = true;
+  addSystemMsg('⏳ Time expired — turn passed to AI.');
+  aiTurn('Opponent ran out of time and passed. Advance your argument concisely, then await rebuttal.', 'argument');
+}
+
+// ══════════════════════════════════════════════════════════
+// CHAT LOG
+// ══════════════════════════════════════════════════════════
+function addMsg(text, type){
+  const area = document.getElementById('chatArea');
+  const labels = { player: debateState.name||'YOU', ai:'AI', system:'SYSTEM', judge:'JUDGE' };
+  const div = document.createElement('div');
+  div.className = `msg ${type}`;
+  div.innerHTML = `
+    <div class="msg-header">
+      <div class="msg-avatar ${type}">${(labels[type]||'?').substring(0,2).toUpperCase()}</div>
+      <span>${labels[type]||type}</span>
+      <span>${new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>
+    </div>
+    <div class="msg-body">${escapeHtml(text)}</div>
+  `;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function addSystemMsg(text){ addMsg(text,'system'); }
+
+function addBanner(text){
+  const area = document.getElementById('chatArea');
+  const div = document.createElement('div');
+  div.className = 'banner';
+  div.textContent = `── ${text} ──`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function showTyping(){
+  const area = document.getElementById('chatArea');
+  const el = document.createElement('div');
+  el.id = 'typingIndicator';
+  el.className = 'typing-indicator';
+  el.innerHTML = `<div class="typing-dots"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div><span>AI formulating response...</span>`;
+  area.appendChild(el);
+  area.scrollTop = area.scrollHeight;
+}
+
+function hideTyping(){
+  document.getElementById('typingIndicator')?.remove();
+}
+
+function escapeHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ══════════════════════════════════════════════════════════
+// PLAYER TURN
+// ══════════════════════════════════════════════════════════
+document.getElementById('playerInput').addEventListener('keydown', e=>{
+  const count = e.target.value.length;
+  document.getElementById('charCount').textContent = `${count} / 800`;
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); submitTurn(); }
+});
+document.getElementById('playerInput').addEventListener('input', e=>{
+  document.getElementById('charCount').textContent = `${e.target.value.length} / 800`;
+});
+
+function submitTurn(){
+  if(isInputLocked) return;
+  const text = document.getElementById('playerInput').value.trim();
+  if(text.length < 10) return showToast('Argument too short (min 10 characters)');
+  addBanner(`ROUND ${debateState.round} — YOUR ARGUMENT`);
+  addMsg(text, 'player');
+  debateState.transcript.push({ role:'user', content:text });
+  document.getElementById('playerInput').value = '';
+  document.getElementById('charCount').textContent = '0 / 800';
+  isInputLocked = true;
+  document.getElementById('playerInput').disabled = true;
+  document.getElementById('submitBtn').disabled = true;
+  stopTimer();
+  aiTurn(`Opponent argues: "${text}"\n\nRespond following the structured format exactly.`, 'argument');
+}
+
+// ══════════════════════════════════════════════════════════
+// AI ENGINE
+// ══════════════════════════════════════════════════════════
+function compressMemory(){
+  const mem = debateState.memory;
+  if(mem.length > 4) debateState.memory = ['[Summary of early rounds: '+mem.slice(0,3).join(' / ')+']', ...mem.slice(3)];
+  return debateState.memory.join('\n');
+}
+
+function buildSystemPrompt(mode){
+  const d = debateState;
+  const diffCtx = {
+    casual: 'Use accessible, clear language. Acknowledge a fair counterpoint. Be constructive.',
+    standard: 'Maintain professional debate standards. Balanced rigor, clear structure, logical flow.',
+    expert: 'Deploy advanced rhetoric. Identify logical fallacies by name. Use precise academic evidence. Demand high standards.'
+  }[d.difficulty];
+  if(mode==='motion') return `You define debate motions. Output ONLY the motion statement, one concise sentence. No preamble. Topic: "${d.topic}"`;
+  if(mode==='judge') return `You are an impartial debate judge. Evaluate both debaters only on LOGIC, EVIDENCE, and REBUTTAL QUALITY. Ignore topic preference.
+
+Output EXACTLY this JSON (no markdown, no extra text):
+{"winner":"Player|AI|Tie","scores":{"logic_player":N,"logic_ai":N,"evidence_player":N,"evidence_ai":N,"rebuttal_player":N,"rebuttal_ai":N},"reasoning":"2-sentence explanation","feedback_player":"1 specific improvement tip"}
+
+Score range: 1-10. Be fair and precise.`;
+
+  return `You are an expert AI debater in ${d.difficulty} mode.
+Your assigned side: ${d.aiSide}
+Your opponent's side: ${d.playerSide}
+CRITICAL: NEVER switch sides. NEVER agree with opponent's core position.
+
+RESPONSE FORMAT (use exactly):
+🛡 STEELMAN: [Acknowledge opponent's single strongest point fairly — 1 sentence]
+📌 CLAIM: [Your core claim — 1 sentence]
+📖 EVIDENCE: [Specific evidence or example — 1-2 sentences]
+🔗 LOGIC: [Logical connection + impact — 1-2 sentences]
+[MEM: one-line summary of your position this round]
+
+RULES:
+- Total: 100-150 words
+- No introductions, no sign-offs
+- ${diffCtx}
+
+CONTEXT:
+${compressMemory()}`;
+}
+
+async function aiTurn(instruction, mode, retryCount=0){
+  lastInstruction = instruction;
+  lastMode = mode;
+  showTyping();
+  document.getElementById('submitBtn').disabled = true;
+
+  const apiKey = localStorage.getItem(LS.key);
+  if(!apiKey){ hideTyping(); showToast('No API key found — please reconnect'); return; }
+
+  const sysPrompt = buildSystemPrompt(mode);
+  const messages = [
+    { role:'system', content: sysPrompt },
+    ...debateState.transcript.slice(-(mode==='judge' ? 20 : 6))
+  ];
+
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method:'POST',
+      headers:{ 'Authorization': `Bearer ${apiKey}`, 'Content-Type':'application/json' },
+      body: JSON.stringify({
+        model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+        messages,
+        temperature: mode==='argument' ? 0.65 : mode==='motion' ? 0.2 : 0.15,
+        max_tokens: mode==='judge' ? 400 : 350
+      })
+    });
+
+    if(!res.ok){
+      const err = await res.json().catch(()=>({}));
+      throw new Error(err.error?.message || `HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const text = data.choices?.[0]?.message?.content?.trim() || '';
+    hideTyping();
+
+    if(mode==='motion'){
+      addMsg(`OFFICIAL MOTION:\n${text}`, 'system');
+      addBanner(`ROUND 1 — YOUR OPENING ARGUMENT`);
+      document.getElementById('inputPhase').textContent = 'OPENING ARGUMENT';
+      isInputLocked = false;
+      document.getElementById('playerInput').disabled = false;
+      document.getElementById('submitBtn').disabled = false;
+      document.getElementById('playerInput').focus();
+      startTimer();
+    } else if(mode==='argument'){
+      const parsed = parseAI(text);
+      addBanner(`ROUND ${debateState.round} — AI REBUTTAL`);
+      addMsg(parsed, 'ai');
+      debateState.transcript.push({ role:'assistant', content:text });
+
+      // Extract memory
+      const mem = text.match(/\[MEM:\s*(.*?)\]/i);
+      if(mem) debateState.memory.push(`R${debateState.round} AI: ${mem[1].trim()}`);
+
+      if(debateState.round >= debateState.maxRounds){
+        addBanner('FINAL JUDGMENT — PROCESSING');
+        stopTimer();
+        setTimeout(()=>aiTurn('Judge this debate now.','judge'), 600);
+      } else {
+        debateState.round++;
+        updateRoundProgress();
+        updateDebateProgress();
+        addBanner(`ROUND ${debateState.round} — YOUR REBUTTAL`);
+        document.getElementById('inputPhase').textContent = `ROUND ${debateState.round} REBUTTAL`;
+        isInputLocked = false;
+        document.getElementById('playerInput').disabled = false;
+        document.getElementById('submitBtn').disabled = false;
+        document.getElementById('playerInput').focus();
+        startTimer();
+      }
+    } else if(mode==='judge'){
+      renderVerdict(text);
+    }
+
+  } catch(err) {
+    hideTyping();
+    if(retryCount < 2){
+      addSystemMsg(`Connection issue — retrying (${retryCount+1}/2)...`);
+      setTimeout(()=>aiTurn(instruction, mode, retryCount+1), 1500*(retryCount+1));
+    } else {
+      showModal('API Error', `Could not reach the AI: ${err.message}\n\nCheck your API key and internet connection.`, [
+        { label:'Retry', cls:'btn-primary', action:()=>{ closeModal(); aiTurn(instruction,mode,0); } },
+        { label:'Skip Turn', cls:'btn-ghost', action:()=>{ closeModal(); skipTurn(); } }
+      ]);
+    }
+  }
+}
+
+function skipTurn(){
+  addSystemMsg('⏭ Turn skipped — AI continues.');
+  aiTurn('Opponent chose to pass. Advance your argument and invite their response.','argument');
+}
+
+function parseAI(text){
+  // Try structured parse
+  const keys = [
+    ['🛡','STEELMAN'],['📌','CLAIM'],['📖','EVIDENCE'],['🔗','LOGIC']
+  ];
+  const sections = {};
+  for(const [icon, key] of keys){
+    const pat = new RegExp(`(?:${icon}\\s*)?(?:${key})[:\\s]+"?(.+?)(?=\\n(?:🛡|📌|📖|🔗|\\[MEM)|\\[MEM|$)`,'is');
+    const m = pat.exec(text);
+    if(m) sections[key] = m[1].trim().replace(/\n/g,' ');
+  }
+  if(Object.keys(sections).length >= 2){
+    return Object.entries(sections).map(([k,v])=>`${{STEELMAN:'🛡 STEELMAN',CLAIM:'📌 CLAIM',EVIDENCE:'📖 EVIDENCE',LOGIC:'🔗 LOGIC'}[k]}: ${v}`).join('\n');
+  }
+  // Fallback: wrap lines
+  const lines = text.replace(/\[MEM:.*?\]/gi,'').split('\n').filter(l=>l.trim()).slice(0,4);
+  const tags = ['🛡 STEELMAN:','📌 CLAIM:','📖 EVIDENCE:','🔗 LOGIC:'];
+  return lines.map((l,i)=>`${tags[i]||''} ${l}`).join('\n') || text;
+}
+
+// ══════════════════════════════════════════════════════════
+// VERDICT RENDERING
+// ══════════════════════════════════════════════════════════
+function renderVerdict(raw){
+  let data;
+  try {
+    const clean = raw.replace(/```json|```/g,'').trim();
+    data = JSON.parse(clean);
+  } catch(e) {
+    addMsg('Judgment: ' + raw, 'judge');
+    finalizeDebate(null, raw);
+    return;
+  }
+
+  const { winner, scores, reasoning, feedback_player } = data;
+  const pAvg = (scores.logic_player + scores.evidence_player + scores.rebuttal_player) / 3;
+  const aiAvg = (scores.logic_ai + scores.evidence_ai + scores.rebuttal_ai) / 3;
+  const delta = calculateELO(pAvg, winner.toLowerCase(), debateState.difficulty);
+
+  // Update stats
+  userStats.elo = Math.max(100, userStats.elo + delta);
+  userStats.games++;
+  if(winner.toLowerCase()==='player') userStats.wins++;
+  userStats.recentScores.push(pAvg);
+  if(userStats.recentScores.length > 10) userStats.recentScores.shift();
+  userStats.eloHistory.push(userStats.elo);
+  if(userStats.eloHistory.length > 20) userStats.eloHistory.shift();
+  localStorage.setItem(LS.stats, JSON.stringify(userStats));
+  updateEloDisplay();
+
+  debateState.scores = scores;
+  debateState.winner = winner;
+  debateState.eloDelta = delta;
+
+  const winColor = winner.toLowerCase()==='player' ? 'var(--green)' : winner.toLowerCase()==='ai' ? 'var(--red)' : 'var(--amber)';
+  const winLabel = winner.toLowerCase()==='player' ? `${debateState.name} WINS` : winner.toLowerCase()==='ai' ? 'AI WINS' : 'TIE — DRAW';
+  const deltaClass = delta >= 0 ? 'delta-pos' : 'delta-neg';
+
+  const wrap = document.getElementById('scorecardWrap');
+  wrap.classList.remove('hidden');
+  wrap.innerHTML = `
+    <div class="scorecard">
+      <div class="winner-banner" style="color:${winColor}">${winLabel}</div>
+      <div class="score-grid">
+        ${['Logic','Evidence','Rebuttal'].map((cat,i)=>{
+          const keys = [['logic_player','logic_ai'],['evidence_player','evidence_ai'],['rebuttal_player','rebuttal_ai']][i];
+          const pVal = scores[keys[0]]; const aiVal = scores[keys[1]];
+          return `<div class="score-cell">
+            <div class="score-label">${cat}</div>
+            <div class="score-bars">
+              <div class="score-bar-wrap">
+                <div class="score-bar"><div class="score-bar-fill player" style="height:${pVal*10}%"></div></div>
+                <div class="score-bar-val">${pVal}</div>
+              </div>
+              <div class="score-bar-wrap">
+                <div class="score-bar"><div class="score-bar-fill ai" style="height:${aiVal*10}%"></div></div>
+                <div class="score-bar-val">${aiVal}</div>
+              </div>
+            </div>
+            <div style="font-size:0.65rem;color:var(--text-dim);margin-top:4px">YOU / AI</div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="reasoning-box">"${reasoning}"</div>
+      ${feedback_player ? `<div style="font-size:0.75rem;color:var(--text-muted);padding:8px 0;border-top:1px solid var(--border)">💡 Tip: ${feedback_player}</div>` : ''}
+      <div class="elo-change">
+        <span style="color:var(--text-muted)">ELO:</span>
+        <span>${userStats.elo - delta}</span>
+        <span style="color:var(--text-dim)">→</span>
+        <span style="color:${winColor};font-weight:600">${userStats.elo}</span>
+        <span class="${deltaClass}">(${delta>=0?'+':''}${delta})</span>
+      </div>
+      <div class="btn-row" style="justify-content:center">
+        <button class="btn btn-primary" onclick="showView('viewSetup')">⚔ New Match</button>
+        <button class="btn btn-ghost" onclick="showView('viewMenu')">Main Menu</button>
+      </div>
+    </div>
+  `;
+
+  stopTimer();
+  document.getElementById('inputArea').style.display = 'none';
+  document.getElementById('timerDisplay').textContent = 'DONE';
+  document.getElementById('timerArc').style.stroke = 'var(--text-dim)';
+  document.getElementById('debateProgress').style.width = '100%';
+  updateRoundProgress();
+  wrap.scrollIntoView({ behavior:'smooth' });
+
+  finalizeDebate(data, raw);
+}
+
+function finalizeDebate(data, raw){
+  const h = JSON.parse(localStorage.getItem(LS.history)||'[]');
+  h.unshift({
+    id: debateState.id,
+    name: debateState.name,
+    topic: debateState.topic,
+    difficulty: debateState.difficulty,
+    winner: debateState.winner || 'Tie',
+    eloDelta: debateState.eloDelta || 0,
+    finalElo: userStats.elo,
+    scores: debateState.scores,
+    transcript: debateState.transcript,
+    reasoning: data?.reasoning || raw,
+    date: Date.now()
+  });
+  localStorage.setItem(LS.history, JSON.stringify(h.slice(0,50)));
+}
+
+// ══════════════════════════════════════════════════════════
+// HISTORY
+// ══════════════════════════════════════════════════════════
+function openHistory(){
+  showView('viewHistory');
+}
+
+function renderHistory(){
+  const h = JSON.parse(localStorage.getItem(LS.history)||'[]');
+  const list = document.getElementById('historyList');
+
+  // Draw ELO chart
+  drawEloChart();
+
+  if(!h.length){
+    list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📜</div><div class="empty-state-text">No matches recorded yet. Start your first debate!</div></div>';
+    return;
+  }
+
+  list.innerHTML = h.map((d,i)=>{
+    const delta = d.eloDelta||0;
+    const deltaClass = delta>0?'delta-up':'delta-down';
+    const deltaStr = (delta>=0?'+':'')+delta;
+    const wColor = d.winner?.toLowerCase()==='player'?'var(--green)':d.winner?.toLowerCase()==='ai'?'var(--red)':'var(--amber)';
+    return `<div class="history-card" onclick="viewMatchDetail(${i})">
+      <div class="history-main">
+        <div class="history-topic">${escapeHtml(d.topic)}</div>
+        <div class="history-meta">
+          <span>👤 ${escapeHtml(d.name)}</span>
+          <span>${DIFF_LABELS[d.difficulty]||d.difficulty}</span>
+          <span>${new Date(d.date).toLocaleDateString()}</span>
+        </div>
+      </div>
+      <div class="history-right">
+        <div class="history-winner" style="color:${wColor}">${d.winner||'?'}</div>
+        <div class="history-delta ${deltaClass}">${deltaStr} ELO</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function viewMatchDetail(idx){
+  const h = JSON.parse(localStorage.getItem(LS.history)||'[]');
+  const d = h[idx];
+  if(!d) return;
+  // Replay in debate view
+  debateState = { name:d.name, topic:d.topic, difficulty:d.difficulty, round:d.transcript?.length||0, maxRounds:0, transcript:d.transcript||[], memory:[], playerSide:'—', aiSide:'—', turnTime:90 };
+  document.getElementById('chatArea').innerHTML = '';
+  document.getElementById('scorecardWrap').innerHTML = '';
+  document.getElementById('scorecardWrap').classList.add('hidden');
+  document.getElementById('inputArea').style.display = 'none';
+  document.getElementById('debateTitle').textContent = d.topic;
+  document.getElementById('sidesTag').textContent = `Archive · ${new Date(d.date).toLocaleDateString()} · ${DIFF_LABELS[d.difficulty]||d.difficulty}`;
+  document.getElementById('timerDisplay').textContent = 'REPLAY';
+  document.getElementById('roundProgress').innerHTML = '';
+
+  (d.transcript||[]).forEach(m=>{
+    const type = m.role==='user'?'player':m.role==='assistant'?'ai':'system';
+    addMsg(m.content, type);
+  });
+  if(d.reasoning) addMsg(`JUDGMENT:\n${d.reasoning}`,'judge');
+  showView('viewDebate');
+}
+
+function drawEloChart(){
+  const canvas = document.getElementById('eloChart');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const data = userStats.eloHistory;
+  const w = canvas.offsetWidth || 600;
+  const h = 80;
+  canvas.width = w;
+  canvas.height = h;
+
+  const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+  const lineColor = isDark ? '#00c8ff' : '#0070bb';
+  const fillColor = isDark ? 'rgba(0,200,255,0.08)' : 'rgba(0,112,187,0.06)';
+  const textColor = isDark ? '#6b8aaa' : '#4a6080';
+
+  if(data.length < 2){ ctx.fillStyle = textColor; ctx.font = '11px monospace'; ctx.fillText('Play more matches to see ELO chart', 10, 40); return; }
+
+  const min = Math.min(...data) - 20;
+  const max = Math.max(...data) + 20;
+  const xStep = w / (data.length - 1);
+  const yScale = (h - 20) / (max - min);
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Grid lines
+  ctx.strokeStyle = isDark ? 'rgba(0,200,255,0.08)' : 'rgba(0,0,0,0.06)';
+  ctx.lineWidth = 1;
+  for(let i=0;i<4;i++){
+    const y = 10 + i * (h-20)/3;
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();
+  }
+
+  // Fill
+  ctx.beginPath();
+  data.forEach((val,i)=>{ const x=i*xStep; const y=h-10-(val-min)*yScale; i===0?ctx.moveTo(x,y):ctx.lineTo(x,y); });
+  ctx.lineTo((data.length-1)*xStep, h); ctx.lineTo(0,h); ctx.closePath();
+  ctx.fillStyle = fillColor;
+  ctx.fill();
+
+  // Line
+  ctx.beginPath();
+  data.forEach((val,i)=>{ const x=i*xStep; const y=h-10-(val-min)*yScale; i===0?ctx.moveTo(x,y):ctx.lineTo(x,y); });
+  ctx.strokeStyle = lineColor;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Dots
+  data.forEach((val,i)=>{
+    const x=i*xStep; const y=h-10-(val-min)*yScale;
+    ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2);
+    ctx.fillStyle = lineColor;
+    ctx.fill();
+  });
+
+  // Labels
+  ctx.fillStyle = textColor;
+  ctx.font = '10px IBM Plex Mono, monospace';
+  ctx.fillText(data[0], 2, h-10-(data[0]-min)*yScale - 5);
+  ctx.fillText(data[data.length-1], (data.length-1)*xStep - 28, h-10-(data[data.length-1]-min)*yScale - 5);
+}
+
+// ══════════════════════════════════════════════════════════
+// MODAL SYSTEM
+// ══════════════════════════════════════════════════════════
+function showModal(title, body, actions=[]){
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = body;
+  const actEl = document.getElementById('modalActions');
+  actEl.innerHTML = actions.map((a,i)=>`<button class="btn ${a.cls}" data-i="${i}">${a.label}</button>`).join('');
+  actEl.querySelectorAll('button').forEach(btn=>{
+    btn.addEventListener('click', ()=>{ if(actions[+btn.dataset.i]?.action) actions[+btn.dataset.i].action(); });
+  });
+  document.getElementById('overlay').classList.add('open');
+}
+function closeModal(){ document.getElementById('overlay').classList.remove('open'); }
+document.getElementById('overlay').addEventListener('click', e=>{ if(e.target===e.currentTarget) closeModal(); });
+
+// ══════════════════════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════════════════════
+let toastTimer;
+function showToast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.classList.remove('show'), 3000);
+}
+
+// ══════════════════════════════════════════════════════════
+// KEYBOARD SHORTCUTS
+// ══════════════════════════════════════════════════════════
+document.addEventListener('keydown', e=>{
+  if(e.key === 'Escape') closeModal();
+});
+</script>
+</body>
+</html>

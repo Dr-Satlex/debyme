@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>⚖️ AI Debate Engine</title>
+  <style>
+    :root {
+      --bg: #0f172a; --surface: #1e293b; --surface-hover: #334155;
+      --text: #f8fafc; --text-muted: #94a3b8;
+      --primary: #8b5cf6; --primary-glow: rgba(139, 92, 246, 0.4);
+      --accent: #06b6d4; --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
+      --shadow: 0 8px 32px rgba(0,0,0,0.4); --radius: 16px;
+      --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    [data-theme="light"] {
+      --bg: #f8fafc; --surface: #ffffff; --surface-hover: #f1f5f9;
+      --text: #0f172a; --text-muted: #64748b;
+      --primary: #7c3aed; --primary-glow: rgba(124, 58, 237, 0.2);
+      --shadow: 0 8px 32px rgba(0,0,0,0.1);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow: hidden; transition: background var(--transition), color var(--transition); }
+    .bg-gradient { position: fixed; inset: 0; z-index: -1; background: linear-gradient(135deg, var(--primary), var(--accent), var(--primary)); background-size: 400% 400%; animation: gradientFlow 15s ease infinite; opacity: 0.15; }
+    @keyframes gradientFlow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+    .app-container { max-width: 900px; margin: 0 auto; padding: 20px; height: 100vh; display: flex; flex-direction: column; }
+    .view { display: none; flex-direction: column; height: 100%; animation: fadeIn 0.4s ease; }
+    .view.active { display: flex; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+    .logo { font-size: 1.4rem; font-weight: 700; background: linear-gradient(90deg, var(--primary), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .elo-badge { background: var(--surface); border: 1px solid var(--primary-glow); padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; box-shadow: var(--shadow); display: flex; align-items: center; gap: 6px; }
+    .rank-title { color: var(--warning); }
+    .theme-toggle { background: none; border: none; font-size: 1.4rem; cursor: pointer; transition: transform 0.2s; }
+    .theme-toggle:hover { transform: rotate(15deg) scale(1.1); }
+    .card { background: var(--surface); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); border: 1px solid var(--primary-glow); margin-bottom: 16px; transition: all var(--transition); }
+    .card:hover { transform: translateY(-2px); border-color: var(--primary); }
+    input, select, textarea { width: 100%; padding: 12px 16px; margin: 8px 0 16px; background: var(--bg); border: 1px solid var(--primary-glow); border-radius: 8px; color: var(--text); font-size: 1rem; transition: border var(--transition); }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-glow); }
+    button { padding: 12px 24px; background: var(--primary); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; transition: all 0.2s; position: relative; overflow: hidden; }
+    button:hover { transform: scale(1.02); box-shadow: 0 0 16px var(--primary-glow); } button:active { transform: scale(0.98); }
+    button.secondary { background: var(--surface); color: var(--text); border: 1px solid var(--primary-glow); }
+    .scroll-container { flex: 1; overflow-y: auto; padding: 16px; background: var(--surface); border-radius: var(--radius); box-shadow: inset 0 2px 12px rgba(0,0,0,0.2); scroll-behavior: smooth; }
+    .scroll-container::-webkit-scrollbar { width: 8px; }
+    .scroll-container::-webkit-scrollbar-track { background: transparent; }
+    .scroll-container::-webkit-scrollbar-thumb { background: var(--primary-glow); border-radius: 4px; }
+    .scroll-container::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+    .debate-round { background: var(--bg); border-radius: 12px; padding: 16px; margin-bottom: 16px; border-left: 4px solid var(--accent); animation: slideIn 0.3s ease; }
+    .debate-round.ai { border-left-color: var(--primary); } .debate-round.player { border-left-color: var(--success); }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+    .round-header { font-weight: 600; margin-bottom: 8px; display: flex; justify-content: space-between; }
+    .timer { font-family: monospace; color: var(--warning); }
+    .content { white-space: pre-wrap; line-height: 1.6; }
+    .scorecard { background: linear-gradient(135deg, var(--surface), var(--bg)); border: 2px solid var(--primary); border-radius: var(--radius); padding: 16px; margin: 12px 0; display: flex; justify-content: space-around; flex-wrap: wrap; gap: 12px; animation: fadeIn 0.5s ease; }
+    .score-item { text-align: center; } .score-val { font-size: 1.5rem; font-weight: 700; color: var(--primary); }
+    .elo-breakdown { background: var(--bg); border-radius: 8px; padding: 12px; margin: 8px 0; font-size: 0.9rem; color: var(--text-muted); border-left: 3px solid var(--accent); }
+    .consistency-bar { height: 6px; background: var(--surface-hover); border-radius: 3px; margin-top: 4px; overflow: hidden; }
+    .consistency-fill { height: 100%; background: linear-gradient(90deg, var(--success), var(--accent)); width: 0%; transition: width 0.5s ease; }
+    .history-item { padding: 12px; margin-bottom: 8px; background: var(--bg); border-radius: 8px; cursor: pointer; border: 1px solid transparent; transition: all var(--transition); }
+    .history-item:hover { border-color: var(--primary); background: var(--surface-hover); }
+    .history-meta { font-size: 0.85rem; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+    .elo-delta { font-weight: 600; } .elo-up { color: var(--success); } .elo-down { color: var(--danger); }
+    .hidden { display: none !important; }
+    .loading { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+    .dot { width: 6px; height: 6px; background: var(--primary); border-radius: 50%; animation: pulse 1.5s infinite; }
+    .dot:nth-child(2) { animation-delay: 0.2s; } .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pulse { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+    @media (max-width: 600px) { .header { font-size: 0.9rem; } .card { padding: 16px; } }
+  </style>
+</head>
+<body>
+  <div class="bg-gradient"></div>
+  <div class="app-container">
+    <div class="header">
+      <div class="logo">⚖️ AI Debate Engine</div>
+      <div id="eloBadge" class="elo-badge hidden">⚔️ ELO: <span id="eloVal">1000</span> | <span id="eloRank" class="rank-title">Novice</span></div>
+      <button class="theme-toggle" id="themeToggle">🌙</button>
+    </div>
+
+    <!-- API Setup -->
+    <div id="apiSetup" class="view active">
+      <div class="card">
+        <h2>🔐 Welcome</h2>
+        <p style="color:var(--text-muted); margin: 8px 0;">Enter your Groq API key. Stored locally & never shared.</p>
+        <input type="password" id="apiKeyInput" placeholder="sk-xxxx...">
+        <button id="saveKeyBtn">Save & Continue</button>
+      </div>
+    </div>
+
+    <!-- Main Menu -->
+    <div id="mainMenu" class="view">
+      <div class="card">
+        <h2>👋 Choose Your Action</h2>
+        <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 12px;">
+          <button onclick="showView('gameSetup')">▶️ Play New Game</button>
+          <button class="secondary" onclick="loadHistory()">📜 View Debate History</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Setup -->
+    <div id="gameSetup" class="view">
+      <div class="card">
+        <h2>🎯 Start Debate</h2>
+        <input type="text" id="playerName" placeholder="Your Name">
+        <input type="text" id="debateTopic" placeholder="Debate Topic (e.g., AI Regulation)">
+        <label style="color:var(--text-muted); font-size:0.9rem; margin-bottom:4px; display:block;">🎚️ Difficulty</label>
+        <select id="difficulty">
+          <option value="casual">Casual (Relaxed, Accessible)</option>
+          <option value="standard" selected>Standard (Balanced)</option>
+          <option value="expert">Expert (Rigorous, Advanced Rhetoric)</option>
+        </select>
+        <button onclick="startDebate()">Begin Round</button>
+        <button class="secondary" style="margin-top:8px" onclick="showView('mainMenu')">Back</button>
+      </div>
+    </div>
+
+    <!-- Debate View -->
+    <div id="debateView" class="view">
+      <div class="header">
+        <span id="debateTitle">⚖️ Live Debate</span>
+        <span class="timer" id="roundTimer">01:30</span>
+      </div>
+      <div class="scroll-container" id="debateLog"></div>
+      <div id="scorecardContainer" class="hidden"></div>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <textarea id="playerInput" placeholder="Type your argument..." rows="3"></textarea>
+        <button onclick="submitPlayerTurn()">Send</button>
+      </div>
+      <div class="loading hidden" id="aiLoading"><div class="dot"></div><div class="dot"></div><div class="dot"></div> AI is formulating...</div>
+    </div>
+
+    <!-- History View -->
+    <div id="historyView" class="view">
+      <div class="header"><span>📜 Debate Archive</span><button class="secondary" onclick="showView('mainMenu')">Back</button></div>
+      <div class="scroll-container" id="historyList"><p style="color:var(--text-muted)">No debates yet.</p></div>
+    </div>
+  </div>
+
+  <script>
+    const LS = { key: 'debate_api_key', history: 'debate_history', theme: 'debate_theme', stats: 'debate_user_stats' };
+    let currentDebate = {};
+    let timerInterval = null;
+    let roundTime = 90;
+    
+    // 📊 Consistency-Anchored ELO System
+    let userStats = JSON.parse(localStorage.getItem(LS.stats)) || {
+      elo: 1000, gamesPlayed: 0, recentScores: [], eloHistory: [], lastReset: Date.now()
+    };
+    const RANKS = [[1000,'Novice'],[1150,'Apprentice'],[1300,'Strategist'],[1450,'Master'],[Infinity,'Grandmaster']];
+    const K_BASE = { casual: 12, standard: 16, expert: 20 };
+
+    // --- Theme & Init ---
+    function applyTheme() {
+      const saved = localStorage.getItem(LS.theme) || 'dark';
+      document.documentElement.setAttribute('data-theme', saved);
+      document.getElementById('themeToggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+    }
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      localStorage.setItem(LS.theme, next); applyTheme();
+    });
+
+    function updateEloDisplay() {
+      const badge = document.getElementById('eloBadge');
+      if(badge.classList.contains('hidden')) badge.classList.remove('hidden');
+      document.getElementById('eloVal').textContent = userStats.elo;
+      const rank = RANKS.find(([min]) => userStats.elo < min)[1];
+      document.getElementById('eloRank').textContent = rank;
+    }
+
+    function showView(viewId) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById(viewId).classList.add('active');
+      if(viewId === 'debateView') { document.getElementById('scorecardContainer').classList.add('hidden'); startTimer(); }
+      else stopTimer();
+      if(viewId === 'mainMenu') updateEloDisplay();
+    }
+
+    window.onload = () => {
+      applyTheme(); updateEloDisplay();
+      if(localStorage.getItem(LS.key)) showView('mainMenu');
+    };
+    document.getElementById('saveKeyBtn').addEventListener('click', () => {
+      const k = document.getElementById('apiKeyInput').value.trim();
+      if(!k) return alert('API key required');
+      localStorage.setItem(LS.key, k); showView('mainMenu');
+    });
+
+    // --- Debate Engine ---
+    function startDebate() {
+      const name = document.getElementById('playerName').value.trim();
+      const topic = document.getElementById('debateTopic').value.trim();
+      const diff = document.getElementById('difficulty').value;
+      if(!name || !topic) return alert('Name & topic required');
+      
+      currentDebate = { id: Date.now(), name, topic, difficulty: diff, round: 1, transcript: [], motion: '' };
+      document.getElementById('debateLog').innerHTML = '';
+      document.getElementById('playerInput').value = '';
+      document.getElementById('debateTitle').textContent = `🎙️ ${topic} [${diff.toUpperCase()}]`;
+      showView('debateView');
+      aiTurn(`System: Define a clear, unambiguous debate motion for "${topic}". Respond ONLY with the motion statement. No extra text.`, 'motion');
+    }
+
+    async function aiTurn(context, type) {
+      const loading = document.getElementById('aiLoading'); loading.classList.remove('hidden');
+      const diffPrompt = {
+        casual: 'Use accessible language. Focus on core ideas. Be encouraging but structured.',
+        standard: 'Maintain professional debate standards. Balanced rigor, clear structure.',
+        expert: 'Employ advanced rhetoric, identify logical fallacies, use precise terminology, demand high evidence standards.'
+      };
+      const sysPrompt = `You are a professional AI debater (${currentDebate.difficulty} mode). STRICT RULES:
+1. Define motion if requested
+2. STEELMAN opponent first → then attack
+3. EVERY point: Claim → Evidence → Logic
+4. Concise (~150-200 words). No interruptions.
+5. Judge by logic/evidence/rebuttal only.
+Difficulty Context: ${diffPrompt[currentDebate.difficulty]}
+Round: ${currentDebate.round}. Player: ${currentDebate.name}. Topic: ${currentDebate.topic}.
+${context}`;
+
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${localStorage.getItem(LS.key)}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'meta-llama/llama-4-scout-17b-16e-instruct', messages: [{role:'system',content:sysPrompt}, ...currentDebate.transcript.slice(-6)], temperature: 0.6 })
+      });
+      loading.classList.add('hidden');
+      if(!res.ok) return addLog('❌ API Error. Check key.', 'system');
+      
+      const data = await res.json();
+      const text = data.choices[0].message.content;
+      if(type === 'motion') {
+        currentDebate.motion = text;
+        addLog(`📜 MOTION:\n${text}`, 'system');
+        addLog('💡 Opening statement. 90s.', 'system');
+      } else {
+        addLog(`🤖 AI REBUTTAL:\n${text}`, 'ai');
+        currentDebate.transcript.push({ role: 'assistant', content: text });
+        if(currentDebate.round >= 3) {
+          addLog(`🏆 DEBATE ENDED. Judging...`, 'system');
+          setTimeout(judgeDebate, 800); return;
+        }
+        currentDebate.round++;
+        addLog(`💬 Round ${currentDebate.round}: Your rebuttal.`, 'system');
+      }
+      stopTimer(); startTimer();
+    }
+
+    async function judgeDebate() {
+      const prompt = `System: Judge debate on "${currentDebate.topic}" between ${currentDebate.name} and AI.
+Evaluate ONLY: 1. Logic 2. Evidence 3. Rebuttal.
+Output EXACTLY:
+WINNER: [Player/AI/Tie]
+[SCORE: Logic=X, Evidence=Y, Rebuttal=Z]
+REASONING: 2-sentence structured explanation.`;
+      
+      document.getElementById('aiLoading').classList.remove('hidden');
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${localStorage.getItem(LS.key)}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'meta-llama/llama-4-scout-17b-16e-instruct', messages: [{role:'system',content:prompt}, ...currentDebate.transcript], temperature: 0.3 })
+      });
+      const data = await res.json();
+      document.getElementById('aiLoading').classList.add('hidden');
+      
+      const raw = data.choices[0].message.content;
+      addLog(`🏆 FINAL JUDGMENT:\n${raw}`, 'system');
+      currentDebate.transcript.push({ role: 'system', content: raw });
+      
+      // Parse Scores
+      const match = raw.match(/\[SCORE: Logic=(\d+), Evidence=(\d+), Rebuttal=(\d+)\]/);
+      const scores = match ? { logic: +match[1], evidence: +match[2], rebuttal: +match[3] } : { logic: 5, evidence: 5, rebuttal: 5 };
+      const avg = (scores.logic + scores.evidence + scores.rebuttal) / 3;
+      currentDebate.scores = scores;
+
+      const winMatch = raw.match(/WINNER:\s*(Player|AI|Tie)/i);
+      const winner = winMatch ? winMatch[1].toLowerCase() : 'tie';
+      
+      // 🧠 Consistency-Anchored ELO Calculation
+      const delta = calculateConsistentELO(avg, winner, currentDebate.difficulty);
+      userStats.elo += delta;
+      userStats.gamesPlayed++;
+      userStats.recentScores.push({ avg, elo: userStats.elo, date: Date.now() });
+      if(userStats.recentScores.length > 10) userStats.recentScores.shift();
+      localStorage.setItem(LS.stats, JSON.stringify(userStats));
+      currentDebate.eloDelta = delta;
+      currentDebate.verdict = raw;
+      saveDebate();
+
+      // Render Scorecard & Breakdown
+      const sc = document.getElementById('scorecardContainer');
+      const confidence = Math.min(100, userStats.gamesPlayed * 10);
+      const consistency = userStats.recentScores.length > 2 ? calculateConsistency(userStats.recentScores) : 0;
+      sc.innerHTML = `
+        <div class="scorecard">
+          <div class="score-item"><div>🧠 Logic</div><div class="score-val">${scores.logic}/10</div></div>
+          <div class="score-item"><div>📚 Evidence</div><div class="score-val">${scores.evidence}/10</div></div>
+          <div class="score-item"><div>⚔️ Rebuttal</div><div class="score-val">${scores.rebuttal}/10</div></div>
+          <div class="score-item"><div>🏅 ELO</div><div class="score-val" style="color:${delta>=0?'var(--success)':'var(--danger)'}">${userStats.elo} (${delta>0?'+':''}${delta})</div></div>
+        </div>
+        <div class="elo-breakdown">
+          📊 <b>Rating Breakdown:</b> Base Δ (${Math.round(delta*0.7)}) + Consistency Δ (${Math.round(delta*0.3)})<br>
+          📈 Confidence: ${confidence}% | 🔄 Consistency: ${consistency.toFixed(2)}
+          <div class="consistency-bar"><div class="consistency-fill" style="width:${consistency*100}%"></div></div>
+        </div>
+      `;
+      sc.classList.remove('hidden');
+
+      document.querySelector('#debateView button:last-child')?.remove();
+      const restart = document.createElement('button');
+      restart.textContent = '🔄 New Game'; restart.style.marginTop='12px';
+      restart.onclick = () => showView('gameSetup');
+      document.querySelector('#debateView div:last-child').before(restart);
+    }
+
+    // 🧮 Core ELO Logic
+    function calculateConsistentELO(avgScore, winner, difficulty) {
+      const K = K_BASE[difficulty];
+      const games = userStats.gamesPlayed;
+      const difficultyBaseline = { casual: 6.0, standard: 5.5, expert: 5.0 }[difficulty];
+      const expected = difficultyBaseline + (userStats.elo - 1000) * 0.002;
+      
+      // 1. Performance Delta (anchored to actual scores, not verdict)
+      let perfDelta = (avgScore - expected) * K * 0.8;
+      
+      // 2. Verdict Tie-Breaker (minor influence)
+      perfDelta += ({ player: K*0.2, ai: -K*0.2, tie: 0 }[winner] || 0);
+      
+      // 3. Consistency Multiplier (rewards stable performance)
+      let consistencyFactor = 1.0;
+      if(games >= 3) {
+        const std = calculateStdDev(userStats.recentScores.slice(-5).map(s => s.avg));
+        consistencyFactor = Math.max(0.6, 1.1 - std * 0.25); // lower volatility = higher trust
+      } else if(games < 2) {
+        consistencyFactor = 0.7; // protection phase
+      }
+      perfDelta *= consistencyFactor;
+      
+      // 4. Smooth & Cap
+      perfDelta = Math.max(-12, Math.min(12, perfDelta));
+      if(games < 3) perfDelta *= 0.6; // early-game dampening
+      return Math.round(perfDelta);
+    }
+
+    function calculateStdDev(arr) {
+      const mean = arr.reduce((a,b)=>a+b,0)/arr.length;
+      return Math.sqrt(arr.map(x=>(x-mean)**2).reduce((a,b)=>a+b,0)/arr.length);
+    }
+    function calculateConsistency(recent) {
+      if(recent.length < 3) return 0;
+      const std = calculateStdDev(recent.map(s => s.avg));
+      return Math.max(0, 1 - std/2);
+    }
+
+    function addLog(text, type) {
+      const log = document.getElementById('debateLog');
+      const div = document.createElement('div');
+      div.className = `debate-round ${type}`;
+      div.innerHTML = `<div class="round-header"><span>${type==='player'?`👤 ${currentDebate.name}`:type==='ai'?'🤖 AI Opponent':'⚙️ System'}</span><span>${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span></div><div class="content">${text}</div>`;
+      log.appendChild(div); log.scrollTop = log.scrollHeight;
+    }
+
+    function submitPlayerTurn() {
+      const input = document.getElementById('playerInput');
+      const text = input.value.trim(); if(!text) return;
+      addLog(text, 'player'); currentDebate.transcript.push({ role: 'user', content: text });
+      input.value = ''; input.disabled = true; stopTimer();
+      aiTurn(`Opponent says: "${text}"\nRespond: 1. Steelman best point 2. Counter with Claim→Evidence→Logic.`, 'argument');
+      setTimeout(() => input.disabled = false, 500);
+    }
+
+    function startTimer() {
+      stopTimer(); roundTime = 90; const el = document.getElementById('roundTimer');
+      timerInterval = setInterval(() => {
+        roundTime--; el.textContent = `00:${roundTime<10?'0'+roundTime:roundTime}`;
+        if(roundTime <= 0) { el.textContent = '⏳ TIME'; stopTimer(); document.getElementById('playerInput').disabled = true; }
+      }, 1000);
+    }
+    function stopTimer() { clearInterval(timerInterval); }
+
+    // --- History ---
+    function saveDebate() {
+      let h = JSON.parse(localStorage.getItem(LS.history) || '[]');
+      h.unshift(currentDebate); localStorage.setItem(LS.history, JSON.stringify(h));
+    }
+
+    function loadHistory() {
+      const list = document.getElementById('historyList'); list.innerHTML = '';
+      const h = JSON.parse(localStorage.getItem(LS.history) || '[]');
+      if(h.length === 0) return list.innerHTML = '<p style="color:var(--text-muted)">No debates yet.</p>';
+      h.forEach(d => {
+        const item = document.createElement('div'); item.className = 'history-item';
+        const delta = d.eloDelta || 0;
+        const deltaClass = delta > 0 ? 'elo-up' : delta < 0 ? 'elo-down' : '';
+        const deltaStr = delta !== 0 ? `<span class="elo-delta ${deltaClass}">${delta>0?'+':''}${delta} ELO</span>` : '<span class="elo-delta">0</span>';
+        item.innerHTML = `
+          <div style="font-weight:600;">📜 ${d.topic}</div>
+          <div class="history-meta">
+            <span>👤 ${d.name} | 🎚️ ${d.difficulty} | 📅 ${new Date(d.id).toLocaleDateString()}</span>
+            ${deltaStr}
+          </div>
+        `;
+        item.onclick = () => viewHistory(d); list.appendChild(item);
+      });
+      showView('historyView');
+    }
+
+    function viewHistory(d) {
+      showView('debateView'); document.getElementById('debateLog').innerHTML = '';
+      document.getElementById('playerInput').value = ''; document.getElementById('playerInput').disabled = true;
+      document.getElementById('debateTitle').textContent = `📜 Archive: ${d.topic}`;
+      document.getElementById('roundTimer').textContent = '📜 COMPLETE';
+      d.transcript.forEach(m => {
+        const t = m.role==='user'?'player':m.role==='assistant'?'ai':'system';
+        addLog(m.content, t);
+      });
+      if(d.scores) {
+        const sc = document.getElementById('scorecardContainer');
+        const consistency = d.eloHistory?.length > 2 ? calculateConsistency(d.eloHistory) : 0;
+        sc.innerHTML = `
+          <div class="scorecard">
+            <div class="score-item"><div>🧠 Logic</div><div class="score-val">${d.scores.logic}/10</div></div>
+            <div class="score-item"><div>📚 Evidence</div><div class="score-val">${d.scores.evidence}/10</div></div>
+            <div class="score-item"><div>⚔️ Rebuttal</div><div class="score-val">${d.scores.rebuttal}/10</div></div>
+            <div class="score-item"><div>🏅 Final ELO</div><div class="score-val">${userStats.elo}</div></div>
+          </div>
+          <div class="elo-breakdown">📊 Consistency Index: ${consistency.toFixed(2)} | Games Played: ${userStats.gamesPlayed}</div>
+        `;
+        sc.classList.remove('hidden');
+      }
+      stopTimer();
+    }
+
+    document.getElementById('playerInput')?.addEventListener('keydown', e => { if(e.key==='Enter' && !e.shiftKey) { e.preventDefault(); submitPlayerTurn(); }});
+  </script>
+</body>
+</html>
